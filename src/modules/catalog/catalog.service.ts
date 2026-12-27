@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { env } from "../../config/env.js";
 import { db } from "../../db/pool.js";
-import { Cache } from "../../lib/cache.js";
+import { Cache, shopSeconds } from "../../lib/cache.js";
 import { indianToday, imageUrl, toRupees } from "../../lib/format.js";
-import { rooms, send } from "../../realtime/socket.js";
+import { announceShopChange } from "../../realtime/shop.js";
 import { sellable, type StockRow } from "../inventory/inventory.service.js";
+import { getSettings } from "../settings/settings.service.js";
 
 /** Most packs of one size in a cart, the same number as in the shop. */
 export const maxQuantity = 10;
@@ -221,12 +223,18 @@ async function loadCatalog(): Promise<Catalog> {
 }
 
 // The whole catalogue is small, so it stays in memory and lists, filters and searches need no database.
-const cache = new Cache(30, 1, true);
+const cache = new Cache(shopSeconds, 1, true);
 export const getCatalog = () => cache.get("catalog", loadCatalog);
 /** After every change of products or stock. Open shop pages then load the catalogue again. */
 export function forgetCatalog() {
   cache.clear();
-  send(rooms.shop, "shop:changed");
+  announceShopChange();
+}
+
+/** Changes with everything the shop shows, whoever changed it. */
+export async function shopVersion() {
+  const [{ products, categories }, settings] = await Promise.all([getCatalog(), getSettings()]);
+  return createHash("sha256").update(JSON.stringify([products, categories, settings])).digest("base64url").slice(0, 16);
 }
 
 /** Number of typing mistakes between two words. Stops counting above `most`. */

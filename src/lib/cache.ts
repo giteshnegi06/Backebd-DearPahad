@@ -1,5 +1,11 @@
 type Entry = { value: Promise<unknown>; expires: number };
 
+/**
+ * How long shop data may stay in memory. On Vercel several copies of the API run, and only one of them
+ * hears of a change, so there every request reads the database.
+ */
+export const shopSeconds = process.env.VERCEL ? 0 : 60;
+
 /** Small memory cache. Requests that ask for the same thing at once share one load. */
 export class Cache {
   private entries = new Map<string, Entry>();
@@ -13,7 +19,7 @@ export class Cache {
   get<T>(key: string, load: () => Promise<T>): Promise<T> {
     const found = this.entries.get(key);
     if (found && found.expires > Date.now()) return found.value as Promise<T>;
-    if (found && this.serveStale) {
+    if (found && this.serveStale && this.seconds) {
       found.expires = Date.now() + this.seconds * 1000;
       load().then(
         (value) => {

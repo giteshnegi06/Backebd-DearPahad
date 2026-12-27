@@ -20,6 +20,7 @@ import { adminShopRoutes } from "./modules/admin/shop.routes.js";
 import { adminAuthRoutes, authRoutes } from "./modules/auth/auth.routes.js";
 import { catalogRoutes } from "./modules/catalog/catalog.routes.js";
 import { customerNotificationRoutes, staffNotificationRoutes } from "./modules/notifications/notifications.routes.js";
+import { adminLiveRoutes, liveRoutes } from "./modules/live/live.routes.js";
 import { orderRoutes } from "./modules/orders/orders.routes.js";
 import { returnRoutes } from "./modules/returns/returns.routes.js";
 import { seoRoutes } from "./modules/seo/seo.routes.js";
@@ -83,9 +84,9 @@ export function createApp() {
 
   api.use("/auth", authRoutes);
   api.use("/admin/auth", adminAuthRoutes);
-  for (const routes of [staffNotificationRoutes, adminProductRoutes, adminInventoryRoutes, adminOrderRoutes, adminShopRoutes])
+  for (const routes of [staffNotificationRoutes, adminProductRoutes, adminInventoryRoutes, adminOrderRoutes, adminShopRoutes, adminLiveRoutes])
     api.use("/admin", routes);
-  for (const routes of [catalogRoutes, accountRoutes, orderRoutes, returnRoutes, customerNotificationRoutes, seoRoutes])
+  for (const routes of [catalogRoutes, accountRoutes, orderRoutes, returnRoutes, customerNotificationRoutes, seoRoutes, liveRoutes])
     api.use(routes);
   app.use("/api/v1", api);
 

@@ -89,7 +89,9 @@ const intro = {
 
 **Prices** are in rupees. **Times** are ISO 8601 in UTC.
 
-**Live notifications** come through Socket.IO at the same address: \`io(API_URL, { auth: { token: accessToken } })\`.
+**Live updates:** ask /shop-version, and /updates for signed-in customers, every few seconds and load again what has changed. The website does this.
+
+Where the API is a server of its own, not on Vercel, the same news also come through Socket.IO at the same address: \`io(API_URL, { auth: { token: accessToken } })\`.
 
 | Event | Content | When |
 | --- | --- | --- |
@@ -101,7 +103,7 @@ const intro = {
 Visitors who are not signed in connect with \`auth: { audience: "visitor" }\` and only get shop:changed.`,
   admin: `Everything the admin panel needs. Sign in under /admin/auth/login; tokens of customers do not work here.
 
-**Live events** come through Socket.IO: \`io(API_URL, { auth: { token: accessToken, audience: "admin" } })\`. Besides the events of the shop there is **inventory:changed** { variantIds }.`,
+**Live updates:** ask /admin/updates every few seconds. Outside Vercel, live events also come through Socket.IO: \`io(API_URL, { auth: { token: accessToken, audience: "admin" } })\`. Besides the events of the shop there is **inventory:changed** { variantIds }.`,
 };
 
 /** Written from the same rules that check the requests, so the documentation is always up to date. */

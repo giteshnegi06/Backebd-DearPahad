@@ -48,9 +48,11 @@ The code is 1234 for now, and the login window says so.
 
 ## 5. Live updates
 
-| Event | What the website does |
-|---|---|
-| `shop:changed` | Loads products, prices and stock again |
-| `order:updated` | Loads the order again |
-| `notification:new` | Shows a message |
-| `notification:unread` | Changes the number on the bell |
+A visible page asks every few seconds. After a change of the shop the API also calls `POST /api/refresh` of the website, which then builds its pages again.
+
+| Asked | Changed | What the website does |
+|---|---|---|
+| `/shop-version` | `version` | Loads products, prices, stock and settings again |
+| `/updates` (signed in) | `orders` | Loads the orders again |
+| `/updates` (signed in) | `newest` | Shows a message |
+| `/updates` (signed in) | `unread` | Changes the number on the bell |

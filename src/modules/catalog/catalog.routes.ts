@@ -11,9 +11,9 @@ import { getCatalog, searchProducts, seoOf, sortProducts } from "./catalog.servi
 export const catalogRoutes = Router();
 const tag = "2. Catalogue";
 
-/** Browsers and CDNs may keep the answer for a moment and show it while they fetch a new one. */
+/** Visitors of the same moment share one answer of the CDN. Browsers keep none, so a change shows at once. */
 const shared: RequestHandler = (_req, res, next) => {
-  res.set("Cache-Control", "public, max-age=15, stale-while-revalidate=60");
+  res.set("Cache-Control", "public, max-age=0, s-maxage=2");
   next();
 };
 

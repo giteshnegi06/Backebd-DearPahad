@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { type Db, db } from "../../db/pool.js";
-import { Cache } from "../../lib/cache.js";
-import { rooms, send } from "../../realtime/socket.js";
+import { Cache, shopSeconds } from "../../lib/cache.js";
+import { announceShopChange } from "../../realtime/shop.js";
 import { email, phone, rupees, text } from "../../lib/schemas.js";
 
 const days = z.number().int().min(0).max(60);
@@ -39,7 +39,7 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.output<typeof settingsSchema>;
 
-const cache = new Cache(60, 1, true);
+const cache = new Cache(shopSeconds, 1, true);
 
 export const getSettings = () =>
   cache.get("settings", async () =>
@@ -47,7 +47,7 @@ export const getSettings = () =>
   );
 export function forgetSettings() {
   cache.clear();
-  send(rooms.shop, "shop:changed");
+  announceShopChange();
 }
 
 export async function saveSettings(tx: Db, changes: Partial<Settings>) {
@@ -70,7 +70,7 @@ export const deliveryRuleSchema = z.object({
 });
 export type DeliveryRule = z.output<typeof deliveryRuleSchema>;
 
-const ruleCache = new Cache(60, 1, true);
+const ruleCache = new Cache(shopSeconds, 1, true);
 export const forgetDeliveryRules = () => ruleCache.clear();
 export const deliveryRules = () =>
   ruleCache.get("rules", () =>
