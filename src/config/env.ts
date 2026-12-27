@@ -4,6 +4,7 @@ import { z } from "zod";
 const list = z
   .string()
   .transform((text) => text.split(",").map((item) => item.trim().replace(/\/$/, "")).filter(Boolean));
+const address = z.string().transform((text) => text.trim().replace(/\/+$/, ""));
 const flag = z.enum(["true", "false"]).transform((value) => value === "true");
 
 const schema = z.object({
@@ -13,9 +14,9 @@ const schema = z.object({
   DB_POOL_MAX: z.coerce.number().default(10),
 
   /** Public address of this API, used for links to uploaded pictures. */
-  API_URL: z.string().default("http://localhost:4000"),
+  API_URL: address.default("http://localhost:4000"),
   /** Public address of the shop, used in emails, the sitemap and structured data. */
-  STORE_URL: z.string().default("http://localhost:3000"),
+  STORE_URL: address.default("http://localhost:3000"),
   STORE_ORIGINS: list.default(["http://localhost:3000"]),
   ADMIN_ORIGINS: list.default(["http://localhost:4100"]),
   /** Number of proxies in front of the API (Vercel, Render, Railway, Nginx: 1). Needed for correct visitor IPs. */
