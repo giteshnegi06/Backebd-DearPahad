@@ -270,9 +270,8 @@ route(adminOrderRoutes, base, {
   access: "staff",
   params: z.object({ photoId: uuid }),
   handler: async ({ params, res }) => {
-    const file = await returns.photoFile(params.photoId);
-    res.set("Cache-Control", "private, max-age=3600");
-    await new Promise<void>((resolve, reject) => res.sendFile(file, (error) => (error ? reject(notFound("This photo")) : resolve())));
+    const image = await returns.photo(params.photoId);
+    res.set("Cache-Control", "private, max-age=3600").type("image/webp").send(image);
   },
 });
 route(adminOrderRoutes, base, {

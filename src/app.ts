@@ -7,6 +7,7 @@ import { pinoHttp } from "pino-http";
 import swaggerUi from "swagger-ui-express";
 import { env, isProduction } from "./config/env.js";
 import { db } from "./db/pool.js";
+import { notFound } from "./lib/errors.js";
 import { logger } from "./lib/logger.js";
 import { openApi } from "./lib/openapi.js";
 import { errorHandler, unknownRoute } from "./middleware/errors.js";
@@ -22,7 +23,7 @@ import { customerNotificationRoutes, staffNotificationRoutes } from "./modules/n
 import { orderRoutes } from "./modules/orders/orders.routes.js";
 import { returnRoutes } from "./modules/returns/returns.routes.js";
 import { seoRoutes } from "./modules/seo/seo.routes.js";
-import { publicFolder } from "./modules/uploads/images.js";
+import { loadImage } from "./modules/uploads/images.js";
 
 export function createApp() {
   const app = express();
@@ -32,16 +33,19 @@ export function createApp() {
   app.use(helmet({ crossOriginResourcePolicy: { policy: "cross-origin" } }));
   app.use(compression());
 
+  app.get("/", (_req, res) => void res.json({ name: "Dear Pahad API", status: "ok" }));
   app.get("/health", async (_req, res) => {
     await db.one("SELECT 1");
     res.json({ status: "ok" });
   });
   // The API itself does not belong into search results.
   app.get("/robots.txt", (_req, res) => void res.type("text/plain").send("User-agent: *\nDisallow: /api/\n"));
-  app.use(
-    "/uploads",
-    express.static(publicFolder, { immutable: true, maxAge: "1y", index: false, dotfiles: "deny", fallthrough: false }),
-  );
+  app.get("/uploads/:name", async (req, res) => {
+    const image = await loadImage(req.params.name, "public");
+    if (!image) throw notFound("This file");
+    // A new picture gets a new name, so this one never changes.
+    res.set("Cache-Control", "public, max-age=31536000, immutable").type("image/webp").send(image);
+  });
 
   if (env.ENABLE_DOCS) {
     // Swagger UI needs inline scripts and styles, which the strict rules of the API forbid.

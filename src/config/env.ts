@@ -18,8 +18,8 @@ const schema = z.object({
   STORE_URL: z.string().default("http://localhost:3000"),
   STORE_ORIGINS: list.default(["http://localhost:3000"]),
   ADMIN_ORIGINS: list.default(["http://localhost:4100"]),
-  /** Number of proxies in front of the API (Render, Railway, Nginx: 1). Needed for correct visitor IPs. */
-  TRUST_PROXY: z.coerce.number().default(0),
+  /** Number of proxies in front of the API (Vercel, Render, Railway, Nginx: 1). Needed for correct visitor IPs. */
+  TRUST_PROXY: z.coerce.number().default(process.env.VERCEL ? 1 : 0),
 
   JWT_SECRET: z.string().min(32),
   ACCESS_TOKEN_DAYS: z.coerce.number().default(1),
@@ -36,7 +36,6 @@ const schema = z.object({
   EMAIL_FROM: z.string().default(""),
   EMAIL_FROM_NAME: z.string().default("Dear Pahad"),
 
-  UPLOAD_DIR: z.string().default("uploads"),
   ENABLE_DOCS: flag.default(true),
   LOG_LEVEL: z.string().default("info"),
 });

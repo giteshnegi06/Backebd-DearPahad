@@ -1,6 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import pg from "pg";
 import { afterAll } from "vitest";
 import { testEnv, url } from "./global.js";
@@ -19,7 +17,7 @@ for (let attempt = 1; ; attempt++)
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 await admin.end();
-Object.assign(process.env, testEnv(url(name), path.join(tmpdir(), `dearpahad-uploads-${name}`)));
+Object.assign(process.env, testEnv(url(name)));
 
 afterAll(async () => {
   const { pool } = await import("../src/db/pool.js");

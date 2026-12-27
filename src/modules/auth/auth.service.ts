@@ -1,4 +1,5 @@
 import { randomInt } from "node:crypto";
+import { waitUntil } from "@vercel/functions";
 import type { CookieOptions, Request, Response } from "express";
 import { env, isProduction } from "../../config/env.js";
 import { type Db, db, transaction } from "../../db/pool.js";
@@ -247,7 +248,9 @@ export async function signup(input: { name: string; email: string; phone: string
   return codeSent(id, byEmail(input.email));
 }
 
-const notSent = (error: unknown) => logger.error({ err: error }, "Code was not sent");
+// waitUntil keeps a Vercel function awake until the code is sent. Elsewhere it does nothing.
+const inBackground = (sending: Promise<unknown>) =>
+  waitUntil(sending.catch((error) => logger.error({ err: error }, "Code was not sent")));
 
 /** Answers the same whether or not the account exists. */
 export async function forgotPassword(email: string) {
@@ -260,7 +263,7 @@ export async function forgotPassword(email: string) {
   const { id, code } = await startVerification(byEmail(email), "reset_password", { userId: allowed ? user.id : null });
   if (allowed)
     // Not awaited: the time it takes would show that the account exists.
-    void sendCode(byEmail(email), code, "reset_password").catch(notSent);
+    inBackground(sendCode(byEmail(email), code, "reset_password"));
   return codeSent(id, byEmail(email));
 }
 
@@ -279,7 +282,7 @@ export async function resendCode(verificationId: string) {
     ));
   if (!row) throw tooMany(`Please wait ${resendSeconds} seconds between codes, or start again.`);
   if (row.purpose !== "reset_password" || row.payload.userId)
-    void sendCode(started, code, row.purpose).catch(notSent);
+    inBackground(sendCode(started, code, row.purpose));
   return codeSent(verificationId, started);
 }
 

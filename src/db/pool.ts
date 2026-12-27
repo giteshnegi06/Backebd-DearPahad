@@ -12,7 +12,8 @@ export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
   max: env.DB_POOL_MAX,
   // Opening a connection to Neon takes far longer than a query, so idle ones are kept for a while.
-  idleTimeoutMillis: 240_000,
+  // A Vercel function is paused between requests, and connections do not survive that.
+  idleTimeoutMillis: process.env.VERCEL ? 5_000 : 240_000,
   connectionTimeoutMillis: 15_000,
   keepAlive: true,
   // Queries started together travel together, which saves waiting for the network.

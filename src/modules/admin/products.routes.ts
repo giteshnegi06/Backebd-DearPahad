@@ -10,7 +10,7 @@ import { date, done, idParams, message, optionalText, pageQuery, rupees, text, u
 import { uploadLimit } from "../../middleware/rateLimits.js";
 import { forgetCatalog } from "../catalog/catalog.service.js";
 import { changeStock } from "../inventory/inventory.service.js";
-import { publicFolder, receiveImages, saveImage } from "../uploads/images.js";
+import { receiveImages, saveImage } from "../uploads/images.js";
 
 export const adminProductRoutes = Router();
 const base = "/admin";
@@ -45,7 +45,7 @@ route(adminProductRoutes, base, {
   handler: async ({ req }) => {
     const files = (req.files ?? []) as Express.Multer.File[];
     if (!files.length) throw badRequest("NO_IMAGE", "Please choose a picture.");
-    const names = await Promise.all(files.map(({ buffer }) => saveImage(buffer, publicFolder, 1600)));
+    const names = await Promise.all(files.map(({ buffer }) => saveImage(buffer, "public", 1600)));
     return names.map((name) => ({ src: imageUrl(`/uploads/${name}`)! }));
   },
 });

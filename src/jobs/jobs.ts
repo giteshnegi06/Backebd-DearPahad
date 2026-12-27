@@ -11,28 +11,43 @@ async function cleanUp() {
   ]);
 }
 
+type Job = { name: string; seconds: number; work: () => Promise<unknown>; afterChanges?: boolean };
+const jobs: Job[] = [
+  { name: "cancel unpaid orders", seconds: 60, work: cancelUnpaidOrders },
+  { name: "send emails", seconds: 10, work: sendQueuedEmails, afterChanges: true },
+  { name: "clean up", seconds: 6 * 3600, work: cleanUp },
+];
+
+async function run({ name, work }: Job) {
+  try {
+    await work();
+  } catch (error) {
+    logger.error({ err: error, job: name }, "Job failed");
+  }
+}
+
 /** Runs a job again and again, never twice at the same time. */
-function every(seconds: number, name: string, job: () => Promise<unknown>) {
+function every(job: Job) {
   let running = false;
   const timer = setInterval(async () => {
     if (running) return;
     running = true;
-    try {
-      await job();
-    } catch (error) {
-      logger.error({ err: error, job: name }, "Job failed");
-    } finally {
-      running = false;
-    }
-  }, seconds * 1000);
+    await run(job);
+    running = false;
+  }, job.seconds * 1000);
   return () => clearInterval(timer);
 }
 
 export function startJobs() {
-  const stops = [
-    every(60, "cancel unpaid orders", cancelUnpaidOrders),
-    every(10, "send emails", sendQueuedEmails),
-    every(6 * 3600, "clean up", cleanUp),
-  ];
+  const stops = jobs.map(every);
   return () => stops.forEach((stop) => stop());
+}
+
+const lastRuns = new Map<Job, number>();
+/** For hosts without timers. A request that changed something may have queued an email, which goes out at once. */
+export async function runDueJobs(changed: boolean) {
+  const now = Date.now();
+  const due = jobs.filter((job) => (changed && job.afterChanges) || now - (lastRuns.get(job) ?? 0) >= job.seconds * 1000);
+  for (const job of due) lastRuns.set(job, now);
+  await Promise.all(due.map(run));
 }

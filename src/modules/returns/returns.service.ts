@@ -1,4 +1,3 @@
-import path from "node:path";
 import { type Db, db } from "../../db/pool.js";
 import { badRequest, conflict, notFound } from "../../lib/errors.js";
 import { change, type Events } from "../../lib/events.js";
@@ -9,7 +8,7 @@ import { rooms } from "../../realtime/socket.js";
 import { insertReplacement, lockOrder } from "../orders/orders.service.js";
 import { isReportable } from "../orders/orders.view.js";
 import { getSettings } from "../settings/settings.service.js";
-import { privateFolder, saveImage } from "../uploads/images.js";
+import { loadImage, saveImage } from "../uploads/images.js";
 
 export const reasonTexts = {
   damaged: "Broken, leaking or opened",
@@ -104,15 +103,16 @@ export async function addPhotos(userId: string, id: string, pictures: Buffer[]) 
   if (request.status !== "requested") throw conflict("ALREADY_DECIDED", "We have already answered this report.");
   if (request.photoIds.length + pictures.length > maxPhotos)
     throw badRequest("TOO_MANY_PHOTOS", `You can add up to ${maxPhotos} photos.`);
-  const files = await Promise.all(pictures.map((picture) => saveImage(picture, privateFolder, 1600)));
+  const files = await Promise.all(pictures.map((picture) => saveImage(picture, "private", 1600)));
   await db.rows("INSERT INTO return_photos (return_id, file) SELECT $1, * FROM unnest($2::text[])", [id, files]);
   return customerView((await load("WHERE r.id = $1", [id]))[0]!);
 }
 
-export async function photoFile(photoId: string) {
-  const photo = await db.one<{ file: string }>("SELECT file FROM return_photos WHERE id = $1", [photoId]);
-  if (!photo) throw notFound("This photo");
-  return path.join(privateFolder, photo.file);
+export async function photo(photoId: string) {
+  const row = await db.one<{ file: string }>("SELECT file FROM return_photos WHERE id = $1", [photoId]);
+  const image = row && (await loadImage(row.file, "private"));
+  if (!image) throw notFound("This photo");
+  return image;
 }
 
 // ── Staff ──

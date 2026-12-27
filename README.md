@@ -40,6 +40,7 @@ On a new database, copy `.env.example` to `.env`, fill it in, then run `npm run 
 | `src/lib`, `src/middleware` | Shared parts: tokens, email, errors, rate limits |
 | `src/realtime` | Socket.IO |
 | `src/jobs` | Repeating work, such as cancelling unpaid orders |
+| `index.ts`, `src/vercel.ts` | Start on Vercel. Without Socket.IO; repeating work is done after requests |
 | `tests` | Tests |
 
 ## Stock
@@ -75,5 +76,5 @@ An order can be cancelled until it leaves. Problems can be reported for 48 hours
 4. Set the public addresses: `API_URL`, `STORE_URL`, `STORE_ORIGINS`, `ADMIN_ORIGINS`, and `TRUST_PROXY=1` behind a proxy.
 5. Keep shop and API on one domain, such as `dearpahad.com` and `api.dearpahad.com`, so the sign-in cookie works in every browser.
 6. Host the API in the same region as the database (us-east-2), or move the database next to the API.
-7. `uploads/` needs a permanent disk and a backup.
+7. Uploaded pictures are in the database (`uploads` table), so its backup covers them.
 8. Run one API process. More than one needs a shared store for Socket.IO, the cache and the rate limits.

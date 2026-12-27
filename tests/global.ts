@@ -24,8 +24,8 @@ export default async function setup() {
   await postgres.start();
   await postgres.createDatabase("template_shop");
   // In a process of its own, so that no connection to the template stays open.
-  execFileSync("npx", ["tsx", "src/db/seed.ts"], {
-    env: { ...process.env, ...testEnv(url("template_shop"), folder) },
+  execFileSync(process.execPath, ["node_modules/tsx/dist/cli.mjs", "src/db/seed.ts"], {
+    env: { ...process.env, ...testEnv(url("template_shop")) },
     stdio: ["ignore", "ignore", "inherit"],
   });
   return async () => {
@@ -34,7 +34,7 @@ export default async function setup() {
   };
 }
 
-export const testEnv = (databaseUrl: string, folder: string) => ({
+export const testEnv = (databaseUrl: string) => ({
   NODE_ENV: "test",
   DATABASE_URL: databaseUrl,
   JWT_SECRET: "only-for-tests-only-for-tests-only-for-tests",
@@ -48,6 +48,5 @@ export const testEnv = (databaseUrl: string, folder: string) => ({
   API_URL: "http://localhost:4000",
   ADMIN_EMAIL: "admin@test.example",
   ADMIN_PASSWORD: "admin-password-1",
-  UPLOAD_DIR: path.join(folder, "uploads"),
 });
 export { url };
