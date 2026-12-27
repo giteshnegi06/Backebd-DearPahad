@@ -1,3 +1,4 @@
+import { setDefaultAutoSelectFamilyAttemptTimeout } from "node:net";
 import pg from "pg";
 import { env } from "../config/env.js";
 import { logger } from "../lib/logger.js";
@@ -7,6 +8,10 @@ pg.types.setTypeParser(pg.types.builtins.DATE, (value) => value);
 pg.types.setTypeParser(pg.types.builtins.TIMESTAMPTZ, (value) => new Date(value).toISOString());
 pg.types.setTypeParser(pg.types.builtins.INT8, Number);
 pg.types.setTypeParser(pg.types.builtins.NUMERIC, Number);
+
+// Node gives each address of a host 250 ms to answer. From India the database in the US needs longer,
+// so every address was given up and the connection never opened.
+setDefaultAutoSelectFamilyAttemptTimeout(3_000);
 
 export const pool = new pg.Pool({
   connectionString: env.DATABASE_URL,
