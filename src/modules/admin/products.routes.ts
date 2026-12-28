@@ -128,16 +128,24 @@ route(adminProductRoutes, base, {
   method: "delete",
   path: "/categories/:id",
   tag,
-  summary: "Delete an empty category",
+  summary: "Delete a category",
+  description: "A category with products needs “moveTo”: they all go to that category first, archived ones too.",
   access: "staff",
   params: idParams,
-  handler: async ({ params, req }) => {
+  query: z.object({ moveTo: uuid.optional() }),
+  handler: async ({ params, query, req }) => {
     await transaction(async (tx) => {
+      if (query.moveTo) {
+        if (query.moveTo === params.id) throw badRequest("SAME_CATEGORY", "Please choose another category for the products.");
+        // Locked, so nobody deletes it while the products move in.
+        if (!(await tx.one("SELECT 1 FROM categories WHERE id = $1 FOR SHARE", [query.moveTo]))) throw notFound("The other category");
+        await tx.rows("UPDATE products SET category_id = $2 WHERE category_id = $1", [params.id, query.moveTo]);
+      }
       const used = await tx.one("SELECT 1 FROM products WHERE category_id = $1 LIMIT 1", [params.id]);
       if (used) throw conflict("IN_USE", "This category still has products. Move them first, or hide the category.");
       const row = await tx.one<{ name: string }>("DELETE FROM categories WHERE id = $1 RETURNING name", [params.id]);
       if (!row) throw notFound("This category");
-      await audit(tx, req, "delete", "category", params.id, { name: row.name });
+      await audit(tx, req, "delete", "category", params.id, { name: row.name, ...(query.moveTo && { productsMovedTo: query.moveTo }) });
     });
     forgetCatalog();
     return readCategories();
@@ -428,5 +436,31 @@ route(adminProductRoutes, base, {
     });
     forgetCatalog();
     return done("The product was changed.");
+  },
+});
+route(adminProductRoutes, base, {
+  method: "delete",
+  path: "/products/:id",
+  tag,
+  summary: "Delete an archived product for good",
+  description: "Its sizes, photos and stock history go too. A product that was ever ordered stays, because the orders point to it.",
+  access: "staff",
+  params: idParams,
+  response: message,
+  handler: async ({ params, req }) => {
+    await transaction(async (tx) => {
+      const row = await tx.one<{ name: string; status: string }>("SELECT name, status FROM products WHERE id = $1 FOR UPDATE", [params.id]);
+      if (!row) throw notFound("This product");
+      if (row.status !== "archived") throw conflict("NOT_ARCHIVED", "Please move the product to the archive first.");
+      const ordered = await tx.one(
+        "SELECT 1 FROM order_items o JOIN variants v ON v.id = o.variant_id WHERE v.product_id = $1 LIMIT 1",
+        [params.id],
+      );
+      if (ordered) throw conflict("IN_ORDERS", "This product was ordered before, so it stays in the archive. Customers do not see it there.");
+      await tx.rows("DELETE FROM products WHERE id = $1", [params.id]);
+      await audit(tx, req, "delete", "product", params.id, { name: row.name });
+    });
+    forgetCatalog();
+    return done("The product was deleted.");
   },
 });

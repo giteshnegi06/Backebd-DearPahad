@@ -2,7 +2,7 @@ import sharp from "sharp";
 import request from "supertest";
 import { beforeAll, describe, expect, it } from "vitest";
 import { openApi } from "../src/lib/openapi.js";
-import { adminLogin, app, base, type Caller, checkBooks, db, guest, line, newCustomer, setStock, stockOf } from "./helpers.js";
+import { adminLogin, app, base, type Caller, checkBooks, db, guest, line, newCustomer, orderOf, setStock, stockOf } from "./helpers.js";
 
 let admin: Caller;
 beforeAll(async () => {
@@ -142,6 +142,26 @@ describe("products in the admin panel", () => {
     await checkBooks();
   });
 
+  it("deletes archived products for good, but never ordered ones", async () => {
+    const added = await admin.post("/admin/products", { ...(await input()), slug: "gone-tea", sizes: [{ ...size, sku: "DP-GONE-250G" }] });
+    const path = `/admin/products/${added.body.data.id}`;
+    expect((await admin.delete(path)).body.error.code).toBe("NOT_ARCHIVED");
+    await admin.patch(`${path}/status`, { status: "archived" });
+    expect((await guest.delete(path)).status).toBe(401);
+    expect((await admin.delete(path)).status).toBe(200);
+    expect((await admin.get(path)).status).toBe(404);
+    expect((await admin.delete(path)).status).toBe(404);
+
+    const customer = await newCustomer();
+    const ordered = await customer.post("/orders", orderOf([line("himalayan-rajma", "500g")]));
+    expect(ordered.status, JSON.stringify(ordered.body)).toBe(201);
+    const { id } = (await db.one<{ id: string }>("SELECT id FROM products WHERE slug = 'himalayan-rajma'"))!;
+    await admin.patch(`/admin/products/${id}/status`, { status: "archived" });
+    expect((await admin.delete(`/admin/products/${id}`)).body.error.code).toBe("IN_ORDERS");
+    await admin.patch(`/admin/products/${id}/status`, { status: "active" });
+    await checkBooks();
+  });
+
   it("does not accept bad products", async () => {
     const body = { ...(await input()), slug: "bad" };
     for (const bad of [
@@ -176,6 +196,21 @@ describe("products in the admin panel", () => {
     const created = await admin.post("/admin/categories", { name: "Teas", slug: "teas" });
     const teas = created.body.data.find(({ slug }: { slug: string }) => slug === "teas");
     expect((await admin.delete(`/admin/categories/${teas.id}`)).status).toBe(200);
+  });
+  it("moves the products before it deletes a category", async () => {
+    const { data } = (await admin.get("/admin/categories")).body;
+    const bySlug = (list: { slug: string }[], slug: string): any => list.find((c) => c.slug === slug);
+    const [ghee, honey] = [bySlug(data, "ghee"), bySlug(data, "honey")];
+    const remove = (to: string) => admin.delete(`/admin/categories/${ghee.id}?moveTo=${to}`);
+    expect((await remove(ghee.id)).body.error.code).toBe("SAME_CATEGORY");
+    expect((await remove("00000000-0000-4000-8000-000000000000")).status).toBe(404);
+    const products = "SELECT count(*)::int AS n FROM products";
+    const before = await db.one<{ n: number }>(products);
+    const after = await remove(honey.id);
+    expect(after.status).toBe(200);
+    expect(bySlug(after.body.data, "ghee")).toBeUndefined();
+    expect(bySlug(after.body.data, "honey").productCount).toBe(honey.productCount + ghee.productCount);
+    expect(await db.one(products)).toEqual(before);
   });
 });
 
